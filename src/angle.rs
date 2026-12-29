@@ -109,6 +109,10 @@ mod float {
             let mut a = self.radians % two_pi;
             if a < T::zero() {
                 a = a + two_pi;
+                // A tiny negative remainder can round up to the excluded endpoint.
+                if a == two_pi {
+                    a = T::zero();
+                }
             }
             Angle::radians(a)
         }
@@ -329,6 +333,18 @@ mod float {
         fn approx_eq_eps(&self, other: &Angle<T>, approx_epsilon: &T) -> bool {
             self.radians.approx_eq_eps(&other.radians, approx_epsilon)
         }
+    }
+
+    #[test]
+    fn wrap_angles_at_rounding_boundaries() {
+        use core::f64::consts::PI;
+
+        let tiny_negative = Angle::radians(-f64::EPSILON);
+        assert_eq!(tiny_negative.positive().radians, 0.0);
+
+        let above_pi = Angle::radians(f64::from_bits(PI.to_bits() + 1));
+        let signed = above_pi.signed().radians;
+        assert!(signed > -PI && signed <= PI);
     }
 
     #[test]
