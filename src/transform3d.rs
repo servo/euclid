@@ -868,13 +868,13 @@ where
 
     /// Check whether shapes on the XY plane with Z pointing towards the
     /// screen transformed by this matrix would be facing back.
-    #[rustfmt::skip]
     pub fn is_backface_visible(&self) -> bool {
         // inverse().m33 < 0;
         let det = self.determinant();
-        let m33 = self.m12 * self.m24 * self.m41 - self.m14 * self.m22 * self.m41 +
-                  self.m14 * self.m21 * self.m42 - self.m11 * self.m24 * self.m42 -
-                  self.m12 * self.m21 * self.m44 + self.m11 * self.m22 * self.m44;
+        let s0 = self.m11 * self.m22 - self.m12 * self.m21;
+        let s2 = self.m11 * self.m24 - self.m14 * self.m21;
+        let s4 = self.m12 * self.m24 - self.m14 * self.m22;
+        let m33 = self.m41 * s4 - self.m42 * s2 + self.m44 * s0;
         let _0: T = Zero::zero();
         (m33 * det) < _0
     }
@@ -887,8 +887,21 @@ where
 
     /// Returns the inverse transform if possible.
     pub fn inverse(&self) -> Option<Transform3D<T, Dst, Src>> {
-        let det = self.determinant();
+        let s0 = self.m11 * self.m22 - self.m12 * self.m21;
+        let s1 = self.m11 * self.m23 - self.m13 * self.m21;
+        let s2 = self.m11 * self.m24 - self.m14 * self.m21;
+        let s3 = self.m12 * self.m23 - self.m13 * self.m22;
+        let s4 = self.m12 * self.m24 - self.m14 * self.m22;
+        let s5 = self.m13 * self.m24 - self.m14 * self.m23;
 
+        let c5 = self.m33 * self.m44 - self.m34 * self.m43;
+        let c4 = self.m32 * self.m44 - self.m34 * self.m42;
+        let c3 = self.m32 * self.m43 - self.m33 * self.m42;
+        let c2 = self.m31 * self.m44 - self.m34 * self.m41;
+        let c1 = self.m31 * self.m43 - self.m33 * self.m41;
+        let c0 = self.m31 * self.m42 - self.m32 * self.m41;
+
+        let det = s0 * c5 - s1 * c4 + s2 * c3 + s3 * c2 - s4 * c1 + s5 * c0;
         if det == Zero::zero() {
             return None;
         }
@@ -897,69 +910,25 @@ where
         // for simpler transform types.
         #[rustfmt::skip]
         let m = Transform3D::new(
-            self.m23*self.m34*self.m42 - self.m24*self.m33*self.m42 +
-            self.m24*self.m32*self.m43 - self.m22*self.m34*self.m43 -
-            self.m23*self.m32*self.m44 + self.m22*self.m33*self.m44,
+            self.m22 * c5 - self.m23 * c4 + self.m24 * c3,
+            self.m13 * c4 - self.m12 * c5 - self.m14 * c3,
+            self.m42 * s5 - self.m43 * s4 + self.m44 * s3,
+            self.m33 * s4 - self.m32 * s5 - self.m34 * s3,
 
-            self.m14*self.m33*self.m42 - self.m13*self.m34*self.m42 -
-            self.m14*self.m32*self.m43 + self.m12*self.m34*self.m43 +
-            self.m13*self.m32*self.m44 - self.m12*self.m33*self.m44,
+            self.m23 * c2 - self.m21 * c5 - self.m24 * c1,
+            self.m11 * c5 - self.m13 * c2 + self.m14 * c1,
+            self.m43 * s2 - self.m41 * s5 - self.m44 * s1,
+            self.m31 * s5 - self.m33 * s2 + self.m34 * s1,
 
-            self.m13*self.m24*self.m42 - self.m14*self.m23*self.m42 +
-            self.m14*self.m22*self.m43 - self.m12*self.m24*self.m43 -
-            self.m13*self.m22*self.m44 + self.m12*self.m23*self.m44,
+            self.m21 * c4 - self.m22 * c2 + self.m24 * c0,
+            self.m12 * c2 - self.m11 * c4 - self.m14 * c0,
+            self.m41 * s4 - self.m42 * s2 + self.m44 * s0,
+            self.m32 * s2 - self.m31 * s4 - self.m34 * s0,
 
-            self.m14*self.m23*self.m32 - self.m13*self.m24*self.m32 -
-            self.m14*self.m22*self.m33 + self.m12*self.m24*self.m33 +
-            self.m13*self.m22*self.m34 - self.m12*self.m23*self.m34,
-
-            self.m24*self.m33*self.m41 - self.m23*self.m34*self.m41 -
-            self.m24*self.m31*self.m43 + self.m21*self.m34*self.m43 +
-            self.m23*self.m31*self.m44 - self.m21*self.m33*self.m44,
-
-            self.m13*self.m34*self.m41 - self.m14*self.m33*self.m41 +
-            self.m14*self.m31*self.m43 - self.m11*self.m34*self.m43 -
-            self.m13*self.m31*self.m44 + self.m11*self.m33*self.m44,
-
-            self.m14*self.m23*self.m41 - self.m13*self.m24*self.m41 -
-            self.m14*self.m21*self.m43 + self.m11*self.m24*self.m43 +
-            self.m13*self.m21*self.m44 - self.m11*self.m23*self.m44,
-
-            self.m13*self.m24*self.m31 - self.m14*self.m23*self.m31 +
-            self.m14*self.m21*self.m33 - self.m11*self.m24*self.m33 -
-            self.m13*self.m21*self.m34 + self.m11*self.m23*self.m34,
-
-            self.m22*self.m34*self.m41 - self.m24*self.m32*self.m41 +
-            self.m24*self.m31*self.m42 - self.m21*self.m34*self.m42 -
-            self.m22*self.m31*self.m44 + self.m21*self.m32*self.m44,
-
-            self.m14*self.m32*self.m41 - self.m12*self.m34*self.m41 -
-            self.m14*self.m31*self.m42 + self.m11*self.m34*self.m42 +
-            self.m12*self.m31*self.m44 - self.m11*self.m32*self.m44,
-
-            self.m12*self.m24*self.m41 - self.m14*self.m22*self.m41 +
-            self.m14*self.m21*self.m42 - self.m11*self.m24*self.m42 -
-            self.m12*self.m21*self.m44 + self.m11*self.m22*self.m44,
-
-            self.m14*self.m22*self.m31 - self.m12*self.m24*self.m31 -
-            self.m14*self.m21*self.m32 + self.m11*self.m24*self.m32 +
-            self.m12*self.m21*self.m34 - self.m11*self.m22*self.m34,
-
-            self.m23*self.m32*self.m41 - self.m22*self.m33*self.m41 -
-            self.m23*self.m31*self.m42 + self.m21*self.m33*self.m42 +
-            self.m22*self.m31*self.m43 - self.m21*self.m32*self.m43,
-
-            self.m12*self.m33*self.m41 - self.m13*self.m32*self.m41 +
-            self.m13*self.m31*self.m42 - self.m11*self.m33*self.m42 -
-            self.m12*self.m31*self.m43 + self.m11*self.m32*self.m43,
-
-            self.m13*self.m22*self.m41 - self.m12*self.m23*self.m41 -
-            self.m13*self.m21*self.m42 + self.m11*self.m23*self.m42 +
-            self.m12*self.m21*self.m43 - self.m11*self.m22*self.m43,
-
-            self.m12*self.m23*self.m31 - self.m13*self.m22*self.m31 +
-            self.m13*self.m21*self.m32 - self.m11*self.m23*self.m32 -
-            self.m12*self.m21*self.m33 + self.m11*self.m22*self.m33
+            self.m22 * c1 - self.m21 * c3 - self.m23 * c0,
+            self.m11 * c3 - self.m12 * c1 + self.m13 * c0,
+            self.m42 * s1 - self.m41 * s3 - self.m43 * s0,
+            self.m31 * s3 - self.m32 * s1 + self.m33 * s0,
         );
 
         let _1: T = One::one();
@@ -967,32 +936,22 @@ where
     }
 
     /// Compute the determinant of the transform.
-    #[rustfmt::skip]
     pub fn determinant(&self) -> T {
-        self.m14 * self.m23 * self.m32 * self.m41 -
-        self.m13 * self.m24 * self.m32 * self.m41 -
-        self.m14 * self.m22 * self.m33 * self.m41 +
-        self.m12 * self.m24 * self.m33 * self.m41 +
-        self.m13 * self.m22 * self.m34 * self.m41 -
-        self.m12 * self.m23 * self.m34 * self.m41 -
-        self.m14 * self.m23 * self.m31 * self.m42 +
-        self.m13 * self.m24 * self.m31 * self.m42 +
-        self.m14 * self.m21 * self.m33 * self.m42 -
-        self.m11 * self.m24 * self.m33 * self.m42 -
-        self.m13 * self.m21 * self.m34 * self.m42 +
-        self.m11 * self.m23 * self.m34 * self.m42 +
-        self.m14 * self.m22 * self.m31 * self.m43 -
-        self.m12 * self.m24 * self.m31 * self.m43 -
-        self.m14 * self.m21 * self.m32 * self.m43 +
-        self.m11 * self.m24 * self.m32 * self.m43 +
-        self.m12 * self.m21 * self.m34 * self.m43 -
-        self.m11 * self.m22 * self.m34 * self.m43 -
-        self.m13 * self.m22 * self.m31 * self.m44 +
-        self.m12 * self.m23 * self.m31 * self.m44 +
-        self.m13 * self.m21 * self.m32 * self.m44 -
-        self.m11 * self.m23 * self.m32 * self.m44 -
-        self.m12 * self.m21 * self.m33 * self.m44 +
-        self.m11 * self.m22 * self.m33 * self.m44
+        let s0 = self.m11 * self.m22 - self.m12 * self.m21;
+        let s1 = self.m11 * self.m23 - self.m13 * self.m21;
+        let s2 = self.m11 * self.m24 - self.m14 * self.m21;
+        let s3 = self.m12 * self.m23 - self.m13 * self.m22;
+        let s4 = self.m12 * self.m24 - self.m14 * self.m22;
+        let s5 = self.m13 * self.m24 - self.m14 * self.m23;
+
+        let c5 = self.m33 * self.m44 - self.m34 * self.m43;
+        let c4 = self.m32 * self.m44 - self.m34 * self.m42;
+        let c3 = self.m32 * self.m43 - self.m33 * self.m42;
+        let c2 = self.m31 * self.m44 - self.m34 * self.m41;
+        let c1 = self.m31 * self.m43 - self.m33 * self.m41;
+        let c0 = self.m31 * self.m42 - self.m32 * self.m41;
+
+        s0 * c5 - s1 * c4 + s2 * c3 + s3 * c2 - s4 * c1 + s5 * c0
     }
 
     /// Multiplies all of the transform's component by a scalar and returns the result.
@@ -1476,6 +1435,22 @@ mod tests {
     fn test_inverse_none() {
         assert!(Mf32::scale(2.0, 0.0, 2.0).inverse().is_none());
         assert!(Mf32::scale(2.0, 2.0, 2.0).inverse().is_some());
+    }
+
+    #[test]
+    #[rustfmt::skip]
+    fn test_inverse_and_determinant_general() {
+        let m = Mf32::new(
+            1.0,  2.0,  0.5,  5.0,
+            3.0,  4.0,  0.25, 6.0,
+            0.5, -1.0,  1.0, -1.0,
+           -1.0,  1.0, -1.0,  2.0,
+        );
+        assert!((m.determinant() - (-0.125)).abs() < 1e-5);
+        let inv = m.inverse().unwrap();
+        assert!(m.then(&inv).approx_eq(&Mf32::identity()));
+        assert!(inv.then(&m).approx_eq(&Mf32::identity()));
+        assert_eq!(m.is_backface_visible(), inv.m33 < 0.0);
     }
 
     #[test]
